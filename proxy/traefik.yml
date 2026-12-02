@@ -46,8 +46,10 @@ providers:
     directory: /etc/traefik/dinamica
     watch: true
 
+# Dashboard: sólo por la ruta de dinamica/dashboard.yml (TRAEFIK_HOST, ADMIN_CIDR
+# + usuario). Sin "insecure": no se abre el puerto 8080.
 api:
-  dashboard: false
+  dashboard: true
 
 log:
   level: INFO

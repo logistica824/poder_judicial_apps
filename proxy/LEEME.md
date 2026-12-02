@@ -3,19 +3,21 @@
 Único servicio que publica 80/443. Termina TLS con el certificado del PJ y
 enruta por hostname a los stacks conectados a la red `edge`. Se despliega como el
 stack `pj-proxy` de Portainer desde este repo (compose path
-`proxy/docker-compose.yml`, variable `ADMIN_CIDR`), compartido por testing y producción.
+`proxy/docker-compose.yml`, variables `ADMIN_CIDR` y `TRAEFIK_HOST`), compartido por testing y producción.
 
 | Archivo | Qué tiene |
 |---|---|
 | `docker-compose.yml` | Traefik + `socket-proxy` (acceso de sólo lectura a la API de Docker) |
 | `Dockerfile` | Imagen `pj/traefik` con `traefik.yml` y `dinamica/` adentro (Portainer CE no monta archivos relativos) |
 | `traefik.yml` | Configuración estática: entrypoints, providers, logs |
-| `dinamica/tls.yml` | Certificado por defecto (`/certs`, en el host `/srv/pj/certs`) y TLS ≥ 1.2 |
+| `dinamica/tls.yml` | Certificado wildcard `*.justiciacordoba.gob.ar` por defecto (`/certs`, en el host `/srv/pj/certs`) y TLS ≥ 1.2 |
+| `dinamica/dashboard.yml` | Dashboard en `https://<TRAEFIK_HOST>`: `solo-admin` + usuario de `/srv/pj/certs/dashboard.htpasswd` |
 | `dinamica/middlewares.yml` | Middlewares compartidos: `seguridad` (encabezados + compresión, en todas las rutas), `solo-admin` (`ADMIN_CIDR`), `bloqueado` (403) |
 | `certs/` | Sólo para trabajo local; en el servidor los certificados van en `/srv/pj/certs` (ver `certs/LEEME.md`) |
 
 Cambios: `traefik.yml` o `dinamica/` → commit → stack `pj-proxy` → **Pull and redeploy**.
-`ADMIN_CIDR` → editar la variable del stack → **Update the stack**.
+`ADMIN_CIDR` o `TRAEFIK_HOST` → editar la variable del stack → **Update the stack**.
+Certificado nuevo → `bash scripts/instalar-wildcard.sh <carpeta>` → reiniciar `traefik`.
 
 ## Las rutas viven en cada app
 

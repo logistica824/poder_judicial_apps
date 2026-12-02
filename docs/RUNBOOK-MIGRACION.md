@@ -36,7 +36,7 @@ se den de baja, volver atrás es reactivar lo que ya estaba.
 
 | Ruta en el servidor | Qué hay |
 |---|---|
-| `/srv/pj/certs/` | `cert.pem`, `key.pem`, `ca.crt` del PJ (Traefik y webs Next) |
+| `/srv/pj/certs/` | `cert.pem`, `key.pem`, `ca.crt` (armados del wildcard del PJ con `scripts/instalar-wildcard.sh`) y `dashboard.htpasswd` |
 | `/srv/pj/env/<app>-<entorno>.env` | Variables de cada stack + credenciales de migración (chmod 600) |
 | `/srv/pj/datos/<entorno>/<app>/` | Datos: `db/` (Postgres), `storage/` (gestion), `snippets/` (Studio) |
 | `/srv/pj/procom-migracion-pj/` | Clon del repo Procom: scripts de migración y backup |
@@ -64,8 +64,8 @@ se den de baja, volver atrás es reactivar lo que ya estaba.
 | Cuentas Brevo (horas-extra) y Resend (oficinas) | Reusar las credenciales o reemplazarlas por el relay SMTP del PJ |
 | VM Ubuntu 24.04: 8 vCPU, **24–32 GB RAM**, 200 GB SSD | Con los dos entornos son 4 Supabase completos + 4 bases simples |
 | Admin de Portainer y SSH al servidor (usuario del grupo `docker`, sudo) | Crear stacks; correr scripts de migración |
-| DNS interno: 16 registros A hacia la VM | Producción: `gestion`, `api-gestion`, `horas`, `api-horas`, `bocas`, `api-bocas`, `inasistencias`, `oficinas`. Testing: los mismos con `-test` |
-| Certificado wildcard `*.justiciacordoba.gob.ar` (o SAN con los 16) + CA raíz | TLS en Traefik y confianza de los contenedores Next |
+| DNS interno: 17 registros A hacia la VM | Producción: `gestion`, `api-gestion`, `horas`, `api-horas`, `bocas`, `api-bocas`, `inasistencias`, `oficinas`. Testing: los mismos con `-test`. Más `traefik` (dashboard del proxy) |
+| Certificado wildcard `*.justiciacordoba.gob.ar`: `wildcard.pem`, `wildcard.key` (sin contraseña), `ca_1.crt`, `ca_2.crt` (intermedia y raíz) | TLS en Traefik y confianza de los contenedores Next |
 | Rango IP de administración | `ADMIN_CIDR`: Studio de Supabase sólo desde ahí |
 
 ### 0.2 Estado del relevamiento (al 2026-10-28)
@@ -126,10 +126,15 @@ sudo mkdir -p /srv/pj/{certs,env,datos/test,datos/prod} /srv/backups/pj
 sudo chmod 700 /srv/pj/env /srv/backups/pj
 sudo chown -R "$USER": /srv/pj/env
 
-# Certificados del PJ (desde donde los entreguen)
-sudo cp cert.pem key.pem ca.crt /srv/pj/certs/
-sudo chmod 644 /srv/pj/certs/cert.pem /srv/pj/certs/ca.crt && sudo chmod 600 /srv/pj/certs/key.pem
-openssl x509 -in /srv/pj/certs/cert.pem -noout -subject -ext subjectAltName -enddate
+# Certificado wildcard del PJ: copiar wildcard.pem, wildcard.key, ca_1.crt y ca_2.crt
+# a una carpeta (p. ej. ~/wildcard). El script arma cert.pem (hoja + intermedia),
+# key.pem y ca.crt en /srv/pj/certs, después de verificar clave, cadena y SAN.
+bash scripts/instalar-wildcard.sh ~/wildcard
+rm -rf ~/wildcard     # la clave ya quedó en /srv/pj/certs (600)
+
+# Usuario del dashboard de Traefik (pide la contraseña; guardarla en el gestor del PJ)
+printf 'admin:%s\n' "$(openssl passwd -apr1)" | sudo tee /srv/pj/certs/dashboard.htpasswd >/dev/null
+sudo chmod 600 /srv/pj/certs/dashboard.htpasswd
 
 # Repo Procom (para los scripts de migración y backup)
 git clone https://github.com/procomitsolutions/poder_judicial_apps.git /srv/pj/procom-migracion-pj
@@ -186,7 +191,10 @@ configuración, no los contenedores.
    - *Compose path:* `proxy/docker-compose.yml`
    - *Authentication:* ON → usuario de GitHub + token de lectura.
    - *GitOps updates:* OFF (el proxy se actualiza a mano).
-3. *Environment variables* → `ADMIN_CIDR` = rango(s) de administración, separados por espacio.
+3. *Environment variables*:
+   - `ADMIN_CIDR` = rango(s) de administración, separados por espacio.
+   - `TRAEFIK_HOST` = `traefik.justiciacordoba.gob.ar` (dashboard; lo cubre el wildcard).
+     Sólo responde desde `ADMIN_CIDR` y con el usuario de `/srv/pj/certs/dashboard.htpasswd`.
 4. **Deploy the stack.** El primer deploy construye la imagen `pj/traefik` (≈ 1 min).
 
 ### Cómo saber si deployó
@@ -206,11 +214,18 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://127.0.0.1/          # 404: Tra
 curl -s  -o /dev/null -w '%{http_code} %{redirect_url}\n' http://127.0.0.1/   # 301/308 a https://: HTTP redirige a HTTPS
 echo | openssl s_client -connect 127.0.0.1:443 -servername oficinas-test.justiciacordoba.gob.ar 2>/dev/null \
   | openssl x509 -noout -subject -issuer                              # el certificado del PJ, no "TRAEFIK DEFAULT CERT"
+echo | openssl s_client -connect 127.0.0.1:443 -servername oficinas-test.justiciacordoba.gob.ar \
+  -CAfile /srv/pj/certs/ca.crt 2>&1 | grep 'Verify return code'     # 0 (ok): la cadena (hoja + intermedia) está completa
+H=traefik.justiciacordoba.gob.ar
+curl -sk --resolve $H:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' https://$H/dashboard/            # 401 sin usuario (403 si la IP no está en ADMIN_CIDR)
+curl -sk --resolve $H:443:127.0.0.1 -u admin -o /dev/null -w '%{http_code}\n' https://$H/dashboard/   # 200 (pide la contraseña)
 ```
 
 Cambios posteriores: `traefik.yml` o `dinamica/` → commit en el repo Procom → stack
 `pj-proxy` → **Pull and redeploy**. `ADMIN_CIDR` → editar la variable → **Update the stack**.
-Certificado nuevo → reemplazar en `/srv/pj/certs` → reiniciar el contenedor `traefik`.
+Certificado nuevo (renovación del wildcard) → `bash scripts/instalar-wildcard.sh <carpeta>` →
+reiniciar el contenedor `traefik` y las webs de gestion y horas (leen `ca.crt` al arrancar).
+Desde el navegador (IP de `ADMIN_CIDR`): `https://traefik.justiciacordoba.gob.ar/dashboard/`.
 
 ---
 

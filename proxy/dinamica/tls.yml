@@ -1,6 +1,9 @@
-# El certificado lo provee el cliente (CA interna): sin ACME.
-# Los archivos están en el host, en /srv/pj/certs (montado en /certs).
-# Al reemplazar cert.pem/key.pem: reiniciar el contenedor traefik desde Portainer.
+# Certificado wildcard *.justiciacordoba.gob.ar del PJ (CA interna): sin ACME.
+# Cubre todos los hostnames de las apps (prod y -test) y el del dashboard.
+# Los archivos están en el host, en /srv/pj/certs (montado en /certs) y los arma
+# scripts/instalar-wildcard.sh desde wildcard.pem, wildcard.key, ca_1.crt y ca_2.crt:
+#   cert.pem = hoja + intermedias (el navegador necesita la cadena)   key.pem = clave
+# Al reemplazarlos: reiniciar el contenedor traefik desde Portainer.
 tls:
   stores:
     default:

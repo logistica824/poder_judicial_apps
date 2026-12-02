@@ -1,0 +1,30 @@
+# Dashboard de Traefik en https://<TRAEFIK_HOST> (variable del stack pj-proxy,
+# p. ej. traefik.justiciacordoba.gob.ar: lo cubre el wildcard).
+# Doble barrera: sólo desde ADMIN_CIDR y con usuario y contraseña.
+#
+# Los usuarios van en /srv/pj/certs/dashboard.htpasswd (montado en /certs), no en
+# una variable: los hashes llevan "$" y compose los interpolaría. Si el archivo
+# falta, el middleware queda en error y el dashboard no se sirve (falla cerrado).
+# Crear o cambiar la contraseña (no hace falta redeploy):
+#   printf 'admin:%s\n' "$(openssl passwd -apr1)" | sudo tee /srv/pj/certs/dashboard.htpasswd >/dev/null
+#   sudo chmod 600 /srv/pj/certs/dashboard.htpasswd
+#
+# Pasa por Go template (env lee las variables del contenedor). Sin TRAEFIK_HOST
+# no se declara la ruta.
+{{- if env "TRAEFIK_HOST" }}
+http:
+  routers:
+    traefik-dashboard:
+      rule: Host(`{{ env "TRAEFIK_HOST" }}`)
+      service: api@internal
+      middlewares:
+        - solo-admin@file
+        - dashboard-auth@file
+
+  middlewares:
+    dashboard-auth:
+      basicAuth:
+        usersFile: /certs/dashboard.htpasswd
+        realm: Traefik PJ
+        removeHeader: true
+{{- end }}
