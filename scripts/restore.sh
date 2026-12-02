@@ -28,8 +28,8 @@ if [[ "$TIPO" == supabase ]]; then
     cat "$DUMP/data.sql"
   } | psql_destino --single-transaction -q -o /dev/null
 
-  log "post-restore ($APP/post-restore.sql)"
-  psql_destino --single-transaction -q < "$DIR_APP/post-restore.sql"
+  log "post-restore (scripts/sql/post-restore-$APP.sql)"
+  psql_destino --single-transaction -q < "$RAIZ/scripts/sql/post-restore-$APP.sql"
 else
   psql_destino --single-transaction -q -o /dev/null < "$DUMP/app.sql"
 fi

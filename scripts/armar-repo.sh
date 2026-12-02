@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
-# Copia al clon del repo de una app los archivos que necesita su stack de
-# Portainer (compose, Dockerfiles, configs de Supabase). Corre en la PC de
-# Procom, sobre un clon fresco del repo del cliente; después: revisar el diff,
-# commit, push a main y actualizar la rama testing.
-#   scripts/armar-repo.sh <app> <ruta-del-clon>
+# Arma la carpeta <app>/ con todo lo que su repo necesita para que Portainer
+# construya el stack: el CONTENIDO de la carpeta va tal cual a la raíz del repo
+# de la app (docker-compose.yml, Dockerfile, .dockerignore y deploy/).
+#   scripts/armar-repo.sh <app>                  regenera <app>/ desde comun/
+#   scripts/armar-repo.sh <app> <ruta-del-clon>  además la copia a un clon
 #
-# Fuente única: este repo. En el repo de la app quedan en la raíz
-# docker-compose.yml, Dockerfile y .dockerignore, y en deploy/ lo demás.
-# Volver a correrlo pisa esos archivos con la versión de acá.
+# Lo compartido se edita en comun/ y se vuelve a correr esto: las copias dentro
+# de <app>/ se pisan.
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 APP="${1:-}"; REPO="${2:-}"
-[[ -n "$APP" && -d "$RAIZ/$APP" && -n "$REPO" ]] || { echo "uso: $0 <app> <ruta-del-clon>" >&2; exit 1; }
-[[ -d "$REPO/.git" ]] || { echo "$REPO no es un clon de git" >&2; exit 1; }
+[[ -n "$APP" && -f "$RAIZ/$APP/docker-compose.yml" && -d "$RAIZ/$APP/deploy" ]] || { echo "uso: $0 <app> [ruta-del-clon]" >&2; exit 1; }
 
-copiar() { mkdir -p "$(dirname "$REPO/$2")"; cp "$RAIZ/$1" "$REPO/$2"; echo "  $2"; }
+copiar() { mkdir -p "$(dirname "$RAIZ/$APP/$2")"; cp "$RAIZ/$1" "$RAIZ/$APP/$2"; }
 db() {
   for f in Dockerfile roles.sql jwt.sql webhooks.sql realtime.sql _supabase.sql; do
     copiar "comun/supabase/db/$f" "deploy/db/$f"
@@ -25,47 +23,41 @@ envoy() {
     copiar "comun/supabase/api/envoy/$f" "deploy/envoy/$f"
   done
 }
+next() { copiar comun/docker/next.Dockerfile Dockerfile; copiar comun/docker/dockerignore .dockerignore; }
 
-echo "[$APP] -> $REPO"
-copiar "$APP/docker-compose.yml" docker-compose.yml
-copiar "$APP/.env.example" deploy/.env.example
 case "$APP" in
-  gestion-proyectos|horas-extra)
-    copiar comun/docker/next.Dockerfile Dockerfile
-    copiar comun/docker/dockerignore .dockerignore
-    db; envoy ;;
-  bocas)
-    copiar comun/docker/next.Dockerfile Dockerfile
-    copiar comun/docker/dockerignore .dockerignore
-    db ;;
-  inasistencias)
-    copiar inasistencias/Dockerfile deploy/web/Dockerfile
-    copiar inasistencias/rest-gw/Dockerfile deploy/rest-gw/Dockerfile
-    copiar inasistencias/rest-gw/Caddyfile deploy/rest-gw/Caddyfile
-    db ;;
-  oficinas-judiciales)
-    # El equipo del PJ subió "dockerfile" en minúscula: en Linux el build busca
-    # "Dockerfile" y fallaría. Renombrar con git antes de copiar (en Windows el
-    # disco no distingue mayúsculas y un cp dejaría el nombre viejo).
-    if git -C "$REPO" ls-files --error-unmatch dockerfile >/dev/null 2>&1; then
-      git -C "$REPO" mv -f dockerfile Dockerfile; echo "  (dockerfile -> Dockerfile)"
-    fi
-    copiar oficinas-judiciales/Dockerfile Dockerfile
-    copiar comun/docker/dockerignore .dockerignore ;;
+  gestion-proyectos|horas-extra) next; db; envoy ;;
+  bocas)                         next; db ;;
+  inasistencias)                 db ;;
+  oficinas-judiciales)           copiar comun/docker/dockerignore .dockerignore ;;
   *) echo "app desconocida: $APP" >&2; exit 1 ;;
 esac
 
-cat > "$REPO/deploy/LEEME.md" <<MD
+cat > "$RAIZ/$APP/deploy/LEEME.md" <<MD
 # Despliegue (Portainer)
 
-Archivos generados desde el repo de infraestructura de Procom
-(\`procom-migracion-pj\`, \`scripts/armar-repo.sh $APP\`). **No editar acá**: los
-cambios se hacen allá y se vuelven a copiar.
+Archivos de despliegue de $APP, del repo de infraestructura de Procom. Los
+cambios se hacen allá (\`scripts/armar-repo.sh $APP\`) y se vuelven a copiar.
 
-- \`docker-compose.yml\` (raíz): stack de Portainer. \`pj-<app>-test\` sigue la rama
-  \`testing\` y \`pj-<app>-prod\` sigue \`main\`, ambos con actualización automática.
-- \`deploy/.env.example\`: variables del stack (se cargan en Portainer).
-- Procedimiento completo: \`docs/RUNBOOK-MIGRACION.md\` del repo de Procom.
+- Van en la **raíz** del repo de la app: \`docker-compose.yml\`, \`deploy/\` y, si la
+  carpeta los trae, \`Dockerfile\` y \`.dockerignore\`.
+- Stack: *Add stack > Repository*, compose path \`docker-compose.yml\`.
+  \`pj-<app>-test\` sigue la rama \`testing\` y \`pj-<app>-prod\` sigue \`main\`.
+- \`deploy/portainer-test.env\`: variables de testing para pegar en *Environment
+  variables > Advanced mode*. Claves falsas: sin datos reales y nunca en producción.
+- \`deploy/env.example\`: plantilla de variables, sin claves.
 MD
-echo "  deploy/LEEME.md"
-git -C "$REPO" status --short
+
+if [[ -n "$REPO" ]]; then
+  [[ -e "$REPO/.git" ]] || { echo "$REPO no es un clon de git" >&2; exit 1; }
+  # El PJ subió "dockerfile" en minúscula a oficinas. Se renombra con git antes
+  # de copiar: en Windows el disco no distingue mayúsculas y quedaría el viejo.
+  if [[ -f "$RAIZ/$APP/Dockerfile" ]] && git -C "$REPO" ls-files | grep -qx dockerfile; then
+    git -C "$REPO" mv -f dockerfile Dockerfile
+  fi
+  # Sólo lo que lleva git: nunca el .env ni volumes/ locales.
+  git -C "$RAIZ/$APP" ls-files -co --exclude-standard | while IFS= read -r f; do
+    mkdir -p "$(dirname "$REPO/$f")"; cp "$RAIZ/$APP/$f" "$REPO/$f"; echo "  $f"
+  done
+  git -C "$REPO" status --short
+fi

@@ -20,14 +20,14 @@ servidor: `pj-<app>-test` (rama `testing`) y `pj-<app>-prod` (rama `main`).
 
 ```
 proxy/                 Traefik (stack pj-proxy desde este repo): TLS y ruteo por hostname; ver proxy/LEEME.md
-<app>/                 kit de cada app: docker-compose.yml y .env.example (se copian al repo de la app),
-                       post-restore.sql (gestion, horas), Dockerfile y rest-gw/ (inasistencias, oficinas)
+<app>/                 carpeta de cada app: su CONTENIDO se copia a la raíz del repo de la app
+                       (docker-compose.yml, Dockerfile, .dockerignore, deploy/ con variables e imágenes)
 comun/
   docker/              Dockerfile de las apps Next (gestion, horas, bocas) y .dockerignore
   supabase/db/         imagen de Postgres con los SQL de init (targets minima / completa)
   supabase/api/envoy/  imagen del gateway Envoy con su configuración
 scripts/
-  armar-repo.sh        copia el kit de una app a un clon de su repo (PC de Procom)
+  armar-repo.sh        regenera <app>/ desde comun/ y, opcional, la copia a un clon de su repo
   nuevo-entorno.sh     genera /srv/pj/env/<app>-<entorno>.env con secretos (server)
   vars-portainer.sh    imprime las variables para pegar en Portainer (server)
   relevar-origen, dump, restore, migrar-storage, validar-migracion, backup (server)

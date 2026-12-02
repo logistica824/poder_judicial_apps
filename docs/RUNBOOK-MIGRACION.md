@@ -45,7 +45,7 @@ se den de baja, volver atrás es reactivar lo que ya estaba.
 - **Hostnames:** producción `<app>.justiciacordoba.gob.ar` / `api-<app>.…`; testing
   `<app>-test.…` / `api-<app>-test.…`.
 - **De dónde salen los archivos de deploy de cada repo:** se editan en el repo Procom
-  (`<app>/docker-compose.yml`, `<app>/.env.example`, `comun/`) y se copian al repo de la
+  (`<app>/`, `comun/`) y el contenido de `<app>/` se copia al repo de la
   app con `scripts/armar-repo.sh`. En el repo de la app no se editan.
 
 ---
@@ -104,7 +104,7 @@ Detalle en [AUDITORIA-SEGURIDAD.md](AUDITORIA-SEGURIDAD.md).
 6. **Dump de resguardo inmediato** (S-02): plan Free sin backups. `scripts/dump.sh` apenas
    esté `ORIGEN_DB_URL`, y guardar el resultado cifrado fuera del servidor.
 7. inasistencias (S-03): RLS desactivada y contraseñas en texto plano. Mitigación a decidir por el PJ.
-8. gestion (S-06): correr en Cloud el `revoke execute` del comienzo de `gestion-proyectos/post-restore.sql`.
+8. gestion (S-06): correr en Cloud el `revoke execute` del comienzo de `scripts/sql/post-restore-gestion-proyectos.sql`.
 
 ---
 
@@ -221,7 +221,7 @@ Sólo git: no se construye ni se levanta nada en la PC.
 ```bash
 # Por cada app: clon fresco, copiar el kit, revisar, subir a main y crear testing
 git clone https://github.com/<cuenta>/<repo>.git /tmp/<repo>
-procom-migracion-pj/scripts/armar-repo.sh <app> /tmp/<repo>
+bash procom-migracion-pj/scripts/armar-repo.sh <app> /tmp/<repo>
 cd /tmp/<repo> && git diff --stat && git add -A
 git commit -m "Despliegue en Portainer (compose, Dockerfiles y configs de Supabase)"
 git push origin main
@@ -236,7 +236,7 @@ git push origin main:testing          # primera vez: crea la rama testing igual 
 | `gestion-proyectos` | ? | + `deploy/db/`, `deploy/envoy/` |
 | `horas-extra` | ? | + `deploy/db/`, `deploy/envoy/` |
 
-Todas reciben además `deploy/.env.example` y `deploy/LEEME.md`.
+Todas reciben además `deploy/env.example`, `deploy/portainer-test.env` (claves falsas) y `deploy/LEEME.md`.
 
 **Flujo de cambios desde acá:** cambios de código → PR o push a `testing` (se despliega
 solo en testing) → validar → merge a `main` (se despliega solo en producción). Los

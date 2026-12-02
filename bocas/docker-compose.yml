@@ -97,7 +97,7 @@ services:
       PGPORT: 5432
       POSTGRES_PORT: 5432
       PGPASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD (pegar la salida de vars-portainer.sh)}
       PGDATABASE: postgres
       POSTGRES_DB: postgres
       JWT_EXP: 3600
