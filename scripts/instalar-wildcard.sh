@@ -109,15 +109,19 @@ log "Raíz:        $(sujeto "$RAIZ")"
 # inode: los bind mounts de archivo de los contenedores ven el contenido nuevo.
 SUDO=sudo; if [[ -d "$DESTINO" ]]; then [[ -w "$DESTINO" ]] && SUDO=; else [[ -w "$(dirname "$DESTINO")" ]] && SUDO=; fi
 $SUDO mkdir -p "$DESTINO"
-if ls "$DESTINO"/{cert.pem,key.pem,ca.crt} >/dev/null 2>&1; then
-  ANT="$DESTINO/anterior-$(date +%Y%m%d-%H%M%S)"
-  $SUDO mkdir -p "$ANT"; $SUDO cp -p "$DESTINO"/{cert.pem,key.pem,ca.crt} "$ANT"/
-  log "Anteriores en $ANT"
-fi
+# Respaldo: sólo los que son archivos (si faltaba alguno, Docker pudo haber
+# creado una carpeta vacía con su nombre al levantar un stack).
+ANT="$DESTINO/anterior-$(date +%Y%m%d-%H%M%S)"; RESPALDO=
 for f in cert.pem key.pem ca.crt; do
-  [[ -d "$DESTINO/$f" ]] && $SUDO rm -rf "${DESTINO:?}/$f"   # carpeta vacía que crea Docker si faltaba el archivo
+  if [[ -f "$DESTINO/$f" ]]; then $SUDO mkdir -p "$ANT"; $SUDO cp -p "$DESTINO/$f" "$ANT/"; RESPALDO=1; fi
+done
+[[ -n "$RESPALDO" ]] && log "Anteriores en $ANT"
+ERAN_CARPETA=
+for f in cert.pem key.pem ca.crt; do
+  if [[ -d "$DESTINO/$f" ]]; then $SUDO rm -rf "${DESTINO:?}/$f"; ERAN_CARPETA+=" $f"; fi
   $SUDO cp "$TMP/$f" "$DESTINO/$f"
 done
+[[ -n "$ERAN_CARPETA" ]] && log "OJO:$ERAN_CARPETA era una carpeta vacía (la creó Docker). Los contenedores que lo montan hay que RECREARLOS (Update the stack / Recreate), no alcanza Restart"
 $SUDO chmod 644 "$DESTINO/cert.pem" "$DESTINO/ca.crt"; $SUDO chmod 600 "$DESTINO/key.pem"
 log "Instalado en $DESTINO: cert.pem ($((1 + ${#INTERMEDIAS[@]})) certificados), key.pem, ca.crt"
 log "Siguiente: reiniciar el contenedor traefik (pj-proxy) y las webs de gestion y horas"
