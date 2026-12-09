@@ -28,6 +28,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "8080:8080"
     environment:
       # Lo lee dinamica/middlewares.yml (middleware solo-admin). Rangos separados
       # por espacio. Cambiarlo = editar la variable en Portainer y "Update the stack".
