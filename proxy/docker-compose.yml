@@ -28,6 +28,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "8080:8080"
     environment:
       # Lo lee dinamica/middlewares.yml (middleware solo-admin). Rangos separados
       # por espacio. Cambiarlo = editar la variable en Portainer y "Update the stack".
@@ -35,6 +36,12 @@ services:
       # Hostname del dashboard de Traefik (dinamica/dashboard.yml), bajo el wildcard:
       # p. ej. traefik.justiciacordoba.gob.ar. Necesita su registro DNS hacia la VM.
       TRAEFIK_HOST: ${TRAEFIK_HOST:?falta TRAEFIK_HOST}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.traefik-dashboard.rule=PathPrefix(`/dashboard`) || PathPrefix(`/api`)"
+      - "traefik.http.routers.traefik-dashboard.entrypoints=websecure"
+      - "traefik.http.routers.traefik-dashboard.tls=true"
+      - "traefik.http.routers.traefik-dashboard.service=api@internal"
     volumes:
       - /srv/pj/certs:/certs:ro
       # Para leer los labels de los contenedores (provider docker de traefik.yml).
