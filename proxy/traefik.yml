@@ -38,7 +38,7 @@ providers:
   # Contenedores con label traefik.enable=true. En Swarm se reemplaza por el
   # provider "swarm" con el mismo endpoint y los labels pasan a deploy.labels.
   docker:
-    endpoint: tcp://socket-proxy:2375
+    endpoint: unix:///var/run/docker.sock
     exposedByDefault: false
     network: edge
   # Certificado y middlewares compartidos.
@@ -46,7 +46,7 @@ providers:
     directory: /etc/traefik/dinamica
     watch: true
 
-# Dashboard: sólo por la ruta de dinamica/dashboard.yml (TRAEFIK_HOST, ADMIN_CIDR
+# Dashboard: sólo por la ruta de dinamica/dashboard.yml (TRAEFIK_HOST
 # + usuario). Sin "insecure": no se abre el puerto 8080.
 api:
   dashboard: true

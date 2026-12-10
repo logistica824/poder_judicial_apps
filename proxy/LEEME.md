@@ -7,12 +7,12 @@ stack `pj-proxy` de Portainer desde este repo (compose path
 
 | Archivo | Qué tiene |
 |---|---|
-| `docker-compose.yml` | Traefik + `socket-proxy` (acceso de sólo lectura a la API de Docker) |
+| `docker-compose.yml` | Traefik. Lee los labels por `/var/run/docker.sock` (montado `:ro`) |
 | `Dockerfile` | Imagen `pj/traefik` con `traefik.yml` y `dinamica/` adentro (Portainer CE no monta archivos relativos) |
 | `traefik.yml` | Configuración estática: entrypoints, providers, logs |
 | `dinamica/tls.yml` | Certificado wildcard `*.justiciacordoba.gob.ar` por defecto (`/certs`, en el host `/srv/pj/certs`) y TLS ≥ 1.2 |
-| `dinamica/dashboard.yml` | Dashboard en `https://<TRAEFIK_HOST>`: `solo-admin` + usuario de `/srv/pj/certs/dashboard.htpasswd` |
-| `dinamica/middlewares.yml` | Middlewares compartidos: `seguridad` (encabezados + compresión, en todas las rutas), `solo-admin` (`ADMIN_CIDR`), `bloqueado` (403) |
+| `dinamica/dashboard.yml` | Dashboard en `https://<TRAEFIK_HOST>`: desde cualquier IP, con usuario y contraseña de `/srv/pj/certs/dashboard.htpasswd` |
+| `dinamica/middlewares.yml` | Middlewares compartidos: `seguridad` (encabezados + compresión, en todas las rutas), `solo-admin` (`ADMIN_CIDR`, hoy sólo Supabase Studio), `bloqueado` (403) |
 | `certs/` | Sólo para trabajo local; en el servidor los certificados van en `/srv/pj/certs` (ver `certs/LEEME.md`) |
 
 Cambios: `traefik.yml` o `dinamica/` → commit → stack `pj-proxy` → **Pull and redeploy**.
@@ -63,8 +63,7 @@ curl -skI https://<WEB_HOST>/ --resolve <WEB_HOST>:443:127.0.0.1
 
 - **Swarm**: en `traefik.yml` el provider `docker` pasa a `swarm` (mismo
   endpoint); en las apps los labels pasan de `labels:` a `deploy.labels:`.
-  Traefik corre en un nodo manager; el socket-proxy necesita además
-  `SERVICES=1`, `TASKS=1` y `NETWORKS=1`. En Swarm, Portainer no sustituye
+  Traefik corre en un nodo manager. En Swarm, Portainer no sustituye
   variables de la misma forma: revisar antes los `${...}` de los composes.
 - **Kubernetes**: Traefik se instala como controlador de entrada (Helm) y cada
   app declara sus rutas como `HTTPRoute` (Gateway API) o `IngressRoute`. Los

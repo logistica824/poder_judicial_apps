@@ -2,8 +2,8 @@
 
 Qué se logra: todas las apps (producción y `-test`) se sirven con el certificado
 wildcard `*.justiciacordoba.gob.ar` del PJ, y el proxy queda accesible en
-`https://traefik.justiciacordoba.gob.ar/dashboard/` (sólo desde la red de
-administración y con usuario y contraseña).
+`https://traefik.justiciacordoba.gob.ar/dashboard/`
+(con usuario y contraseña).
 
 Tiempo: unos 15 minutos. Corte: unos segundos mientras se recrea Traefik.
 
@@ -94,11 +94,10 @@ echo | openssl s_client -connect 127.0.0.1:443 -servername gestion-test.justicia
 
 Resultado esperado: `subject=... *.justiciacordoba.gob.ar` y `Verify return code: 0 (ok)`.
 
-Desde un navegador de una PC de la red de administración:
+Desde un navegador de una PC de la red del PJ:
 
 - `https://gestion-test.justiciacordoba.gob.ar` → abre la app con candado y sin advertencias.
 - `https://traefik.justiciacordoba.gob.ar/dashboard/` → pide usuario y contraseña → muestra el dashboard.
-  - Si da **403**: la PC no está en el rango `ADMIN_CIDR` del stack.
   - Si no resuelve el nombre: falta el registro DNS.
 
 ## Si algo sale mal (volver atrás)

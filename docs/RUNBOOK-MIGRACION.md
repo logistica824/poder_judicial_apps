@@ -194,12 +194,12 @@ configuración, no los contenedores.
 3. *Environment variables*:
    - `ADMIN_CIDR` = rango(s) de administración, separados por espacio.
    - `TRAEFIK_HOST` = `traefik.justiciacordoba.gob.ar` (dashboard; lo cubre el wildcard).
-     Sólo responde desde `ADMIN_CIDR` y con el usuario de `/srv/pj/certs/dashboard.htpasswd`.
+     Responde desde cualquier IP y pide el usuario de `/srv/pj/certs/dashboard.htpasswd`.
 4. **Deploy the stack.** El primer deploy construye la imagen `pj/traefik` (≈ 1 min).
 
 ### Cómo saber si deployó
 
-- Portainer → *Stacks*: `pj-proxy` aparece y no dice *Limited*. Dentro, los dos contenedores en *running* y `traefik` **healthy**.
+- Portainer → *Stacks*: `pj-proxy` aparece y no dice *Limited*. Dentro, `traefik` en *running* y **healthy**.
 - Por SSH:
   ```bash
   docker ps --filter label=com.docker.compose.project=pj-proxy --format 'table {{.Names}}\t{{.Status}}'
@@ -217,7 +217,7 @@ echo | openssl s_client -connect 127.0.0.1:443 -servername oficinas-test.justici
 echo | openssl s_client -connect 127.0.0.1:443 -servername oficinas-test.justiciacordoba.gob.ar \
   -CAfile /srv/pj/certs/ca.crt 2>&1 | grep 'Verify return code'     # 0 (ok): la cadena (hoja + intermedia) está completa
 H=traefik.justiciacordoba.gob.ar
-curl -sk --resolve $H:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' https://$H/dashboard/            # 401 sin usuario (403 si la IP no está en ADMIN_CIDR)
+curl -sk --resolve $H:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' https://$H/dashboard/            # 401 sin usuario
 curl -sk --resolve $H:443:127.0.0.1 -u admin -o /dev/null -w '%{http_code}\n' https://$H/dashboard/   # 200 (pide la contraseña)
 ```
 
@@ -225,7 +225,7 @@ Cambios posteriores: `traefik.yml` o `dinamica/` → commit en el repo Procom �
 `pj-proxy` → **Pull and redeploy**. `ADMIN_CIDR` → editar la variable → **Update the stack**.
 Certificado nuevo (renovación del wildcard) → `bash scripts/instalar-wildcard.sh <carpeta>` →
 reiniciar el contenedor `traefik` y las webs de gestion y horas (leen `ca.crt` al arrancar).
-Desde el navegador (IP de `ADMIN_CIDR`): `https://traefik.justiciacordoba.gob.ar/dashboard/`.
+Desde el navegador: `https://traefik.justiciacordoba.gob.ar/dashboard/`.
 
 ---
 

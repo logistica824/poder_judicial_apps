@@ -1,6 +1,6 @@
 # Dashboard de Traefik en https://<TRAEFIK_HOST> (variable del stack pj-proxy,
 # p. ej. traefik.justiciacordoba.gob.ar: lo cubre el wildcard).
-# Doble barrera: sólo desde ADMIN_CIDR y con usuario y contraseña.
+# Se entra desde cualquier IP, con usuario y contraseña. HTTP redirige a HTTPS.
 #
 # Los usuarios van en /srv/pj/certs/dashboard.htpasswd (montado en /certs), no en
 # una variable: los hashes llevan "$" y compose los interpolaría. Si el archivo
@@ -18,7 +18,6 @@ http:
       rule: Host(`{{ env "TRAEFIK_HOST" }}`)
       service: api@internal
       middlewares:
-        - solo-admin@file
         - dashboard-auth@file
 
   middlewares:
